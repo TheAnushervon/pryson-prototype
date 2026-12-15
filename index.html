@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Прайсон: кликабельный прототип бота (ПИ, ДЗ 6)</title>
+<style>
+:root{
+  --bg:#e9eef3; --chat:#dce6ee; --bar:#fff; --ink:#1b2733; --mute:#6b7a89;
+  --blue:#2a7de1; --blue-d:#1d63b8; --bubble:#fff; --line:#cfd9e3; --warn:#fff6d6; --warn-b:#e0b94a;
+  --ok:#1f9d55;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Ubuntu Sans",Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.stage{min-height:100%;display:flex;gap:24px;justify-content:center;align-items:flex-start;padding:20px}
+/* ---------- телефон ---------- */
+.phone{position:relative;width:375px;height:min(780px,calc(100vh - 40px));background:var(--chat);border:1px solid var(--line);
+  border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(20,40,60,.18);flex:none}
+.bar{display:flex;align-items:center;gap:10px;background:var(--bar);padding:10px 12px;border-bottom:1px solid var(--line);flex:none}
+.bar .back{font-size:26px;line-height:1;color:var(--blue);padding:0 4px;user-select:none}
+.avatar{width:38px;height:38px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700}
+.bar .who{flex:1;min-width:0}
+.bar .name{font-weight:650;line-height:1.15}
+.bar .sub{font-size:12.5px;color:var(--mute)}
+.bar .sub.typing{color:var(--blue)}
+.gear{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.gear:focus-visible,.ib:focus-visible,.btn:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+.chat{flex:1;overflow-y:auto;padding:12px 10px 18px;display:flex;flex-direction:column;gap:8px;scroll-behavior:smooth}
+.chip{align-self:center;background:rgba(40,60,80,.35);color:#fff;font-size:12.5px;border-radius:12px;padding:2px 10px;margin:4px 0}
+.msg{max-width:92%;align-self:flex-start;display:flex;flex-direction:column;gap:4px}
+.bubble{position:relative;background:var(--bubble);border-radius:4px 14px 14px 14px;padding:8px 12px 20px;box-shadow:0 1px 1px rgba(0,0,0,.08);overflow-wrap:anywhere}
+.ctx{font-size:12px;color:var(--mute);border-bottom:1px dashed var(--line);padding-bottom:3px;margin-bottom:5px}
+.body div{min-height:1.2em}
+.body .h{font-weight:650}
+.time{position:absolute;right:10px;bottom:3px;font-size:11px;color:var(--mute)}
+.tag{position:absolute;right:8px;top:6px;font-size:10.5px;font-weight:700;color:#7b5a00;background:var(--warn);border:1px solid var(--warn-b);border-radius:6px;padding:0 5px}
+.chat.nolabels .tag{display:none}
+.kb{display:flex;flex-direction:column;gap:4px}
+.ib{font:inherit;font-size:14.5px;text-align:center;background:rgba(255,255,255,.92);color:var(--blue-d);border:1.5px solid #b7c9dc;border-radius:10px;padding:9px 10px;cursor:pointer;min-height:44px}
+.ib:hover{background:#fff}
+.ib.accent{background:var(--blue);color:#fff;border-color:var(--blue-d);font-weight:700}
+.ib.accent:hover{background:var(--blue-d)}
+.ib.chosen{box-shadow:0 0 0 3px rgba(31,157,85,.45);border-color:var(--ok)}
+.ib.chosen::before{content:"✓ "}
+.ib.dim{opacity:.55}
+.ib[disabled]{opacity:.45;cursor:not-allowed}
+.ib.spin::after{content:"";display:inline-block;width:12px;height:12px;margin-left:8px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.dots{background:var(--bubble);border-radius:4px 14px 14px 14px;padding:10px 14px;align-self:flex-start;display:flex;gap:4px}
+.dots i{width:7px;height:7px;border-radius:50%;background:#9db0c2;animation:bl 1s infinite}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bl{0%,60%,100%{opacity:.3}30%{opacity:1}}
+.note{align-self:stretch;background:var(--warn);border:1.5px dashed var(--warn-b);border-radius:10px;padding:10px 12px;font-size:13px;color:#5b4500}
+.note b{display:block;margin-bottom:2px}
+.toast{position:absolute;left:16px;right:16px;bottom:18px;background:#1b2733;color:#fff;border-radius:12px;padding:11px 14px;font-size:14px;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:.96}
+/* ---------- панель ---------- */
+.panel{width:340px;flex:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;max-height:calc(100vh - 40px);overflow-y:auto}
+.panel h2{font-size:16px;margin:0 0 2px}
+.panel h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:16px 0 6px}
+.panel p.hint{font-size:12.5px;color:var(--mute);margin:2px 0 6px}
+.panel .close{display:none}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #eef2f6}
+.row .mark{width:22px;height:22px;border-radius:50%;border:2px solid #b7c4d1;display:grid;place-items:center;font-size:13px;flex:none;color:transparent}
+.row.done .mark{background:var(--ok);border-color:var(--ok);color:#fff}
+.row .t{flex:1;font-size:14px}
+.row .t small{display:block;color:var(--mute);font-size:12px}
+.btn{font:inherit;font-size:13.5px;border:1.5px solid #b7c9dc;background:#f6f9fc;color:var(--ink);border-radius:9px;padding:6px 10px;cursor:pointer}
+.btn:hover{background:#eaf1f8}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--blue);border-color:var(--blue-d);color:#fff}
+.btn.block{display:block;width:100%;margin:5px 0;text-align:left}
+select{font:inherit;width:100%;padding:7px;border-radius:9px;border:1.5px solid #b7c9dc;margin-bottom:6px;background:#fff}
+label.opt{display:flex;gap:8px;align-items:center;font-size:14px;padding:4px 0}
+.map{display:flex;flex-wrap:wrap;gap:6px}
+.map span{font-size:12.5px;font-weight:650;border:1.5px solid #c9d4df;border-radius:8px;padding:2px 8px;color:#8796a5}
+.map span.v{background:#e5f6ec;border-color:#8fd0a8;color:#157a42}
+.map span.v::after{content:" ✓"}
+.state{font-size:13px;background:#f2f6fa;border-radius:8px;padding:6px 8px;margin-top:6px}
+/* ---------- мобильная версия ---------- */
+@media (max-width:820px){
+  .stage{padding:0;display:block}
+  .phone{width:100%;height:100dvh;border-radius:0;border:0;box-shadow:none}
+  .panel{position:fixed;left:0;right:0;bottom:0;width:auto;max-height:72dvh;border-radius:18px 18px 0 0;z-index:5;box-shadow:0 -8px 30px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .22s}
+  .panel.open{transform:none}
+  .panel .close{display:inline-block;float:right}
+}
+@media (min-width:821px){ .panel.closed{display:none} }
+</style>
+</head>
+<body>
+<div class="stage">
+  <main class="phone" aria-label="Чат с ботом Прайсон">
+    <header class="bar">
+      <span class="back" aria-hidden="true">‹</span>
+      <div class="avatar" aria-hidden="true">П</div>
+      <div class="who"><div class="name">Прайсон</div><div class="sub" id="sub">бот</div></div>
+      <button class="gear" id="gear" aria-controls="panel" aria-expanded="true" title="Панель состояний (клавиша D)">⚙ Состояния</button>
+    </header>
+    <section class="chat" id="chat" aria-live="polite" aria-label="Переписка"></section>
+    <div class="toast" id="toast" role="status"></div>
+  </main>
+
+  <aside class="panel" id="panel" aria-label="Панель проверки состояний">
+    <button class="btn close" id="close">Закрыть</button>
+    <h2>Панель проверки состояний</h2>
+    <p class="hint">Служебная панель прототипа (клавиша D). Это не часть бота.</p>
+
+    <h3>Чек-лист состояний экрана</h3>
+    <div id="checks"></div>
+
+    <h3>Какое уведомление пришло</h3>
+    <select id="variant" aria-label="Вариант уведомления">
+      <option value="v">Э1в · основной путь (минимум, цена не ниже)</option>
+      <option value="a">Э1а · «акция площадки»</option>
+      <option value="b">Э1б · цена ниже минимума</option>
+      <option value="g">Э1г · минимум не задан</option>
+      <option value="s">Э9 · сбой сбора данных</option>
+    </select>
+    <button class="btn primary block" id="send">Прислать это уведомление</button>
+
+    <h3>Время</h3>
+    <button class="btn block" id="t24">+24 ч, ответа нет (Э8, затем Э10)</button>
+    <button class="btn block" id="t3a">+3 дня: цена всё ещё снижена (Э6)</button>
+    <button class="btn block" id="t3b">+3 дня: цена вернулась (Э7)</button>
+    <div class="state" id="avail"></div>
+
+    <h3>Данные</h3>
+    <label class="opt"><input type="checkbox" id="optLong"> Длинные названия (обрезка «…»)</label>
+    <label class="opt"><input type="checkbox" id="optSlow"> Медленный ответ бота (загрузка 3 с)</label>
+    <label class="opt"><input type="checkbox" id="optLabels" checked> Подписи экранов Э1–Э10</label>
+
+    <h3>Карта экранов по userflow</h3>
+    <div class="map" id="map"></div>
+    <p class="hint">✓ — экран уже показан в этом сеансе.</p>
+
+    <button class="btn block" id="reset">Начать заново</button>
+  </aside>
+</div>
+
+<script>
+"use strict";
+/* ---------- мелочи ---------- */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rub = n => n.toLocaleString("ru-RU") + "\u00a0₽";
+const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+const pct = (was, now) => { const x = (now - was) / was * 100; return (x < 0 ? "−" : "+") + Math.abs(x).toFixed(1).replace(".", ",") + "%"; };
+const hhmm = d => d.toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"});
+const dayName = d => d.toLocaleDateString("ru-RU", {day: "numeric", month: "long"});
+function h(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+/* ---------- мок-данные (ТЗ 3.1: название до 60 символов, конкурент до 40) ---------- */
+const BASE = {name: "Плед флисовый 150×200, серый", short: "Плед флисовый", comp: "Магазин ТекстильДом", mine: 1350, minPrice: 1150};
+const LONG = {name: "Плед флисовый двусторонний утеплённый 150×200 см, серый графитовый, в подарочной упаковке",
+              short: "Плед флисовый двусторонний утеплённый", comp: "Интернет-магазин текстиля и товаров для дома «ТекстильДом» Москва"};
+const VARIANTS = {
+  v: {id: "Э1в", label: "цена продавца",  was: 1290, now: 1190, min: true},
+  a: {id: "Э1а", label: "акция площадки", was: 1290, now: 1090, min: false},
+  b: {id: "Э1б", label: "цена продавца",  was: 1290, now: 1090, min: true},
+  g: {id: "Э1г", label: "цена продавца",  was: 1290, now: 1190, min: false},
+};
+const BUTTONS = [
+  {key: "change", text: "Изменю цену"},
+  {key: "keep",   text: "Не менять"},
+  {key: "remind", text: "Напомнить через 3 дня"},
+];
+
+/* ---------- состояние ---------- */
+const st = {
+  epoch: 0, busy: false, gid: 0, groups: {}, kase: null,
+  clock: new Date(2026, 11, 15, 12, 41), lastDay: null,
+  visited: new Set(),
+  checks: {happy: false, loading: false, empty: false, error: false, overflow: false},
+};
+const opt = () => ({long: $("#optLong").checked, slow: $("#optSlow").checked});
+
+function product(v, overrides) {
+  const base = Object.assign({}, BASE, opt().long ? LONG : {});
+  return Object.assign(base, {label: v.label, was: v.was, now: v.now, min: v.min ? BASE.minPrice : null}, overrides || {});
+}
+/* ТЗ 3.3: какая кнопка акцентна */
+function accentFor(p, repeat) {
+  if (repeat) return null;                                  // повторное уведомление: кнопки равнозначны
+  if (p.label === "акция площадки") return "remind";
+  if (p.min != null) return p.now < p.min ? "keep" : "change";
+  return null;
+}
+function notifLines(p, head) {
+  const lines = [{t: head, h: true},
+    {t: "Товар: " + trunc(p.name, 60)},
+    {t: "Конкурент: " + trunc(p.comp, 40)},
+    {t: `${rub(p.was)} → ${rub(p.now)} (${pct(p.was, p.now)}) [${p.label}]`},
+    {t: "Ваша цена: " + rub(p.mine)}];
+  if (p.min != null) lines.push({t: p.now < p.min ? `Цена конкурента ниже вашего минимума ${rub(p.min)}`
+                                                   : `Ваш минимум ${rub(p.min)}: цена конкурента не ниже вашего минимума`});
+  lines.push({t: "Обновлено " + hhmm(new Date(+st.clock - 60000))});
+  return lines;
+}
+const ctxOf = (p, stage) => trunc(p.short, 34) + " · " + stage;
+const truncated = p => p.name.length > 60 || p.comp.length > 40;
+
+/* ---------- вывод в чат ---------- */
+function chatEl() { return $("#chat"); }
+function scrollDown() { const c = chatEl(); c.scrollTop = c.scrollHeight; }
+function dayChip() {
+  const d = dayName(st.clock);
+  if (st.lastDay !== d) { chatEl().appendChild(h("div", "chip", d)); st.lastDay = d; }
+}
+function addNote(title, text) {
+  const n = h("div", "note"); n.appendChild(h("b", null, title)); n.appendChild(document.createTextNode(text));
+  chatEl().appendChild(n); scrollDown();
+}
+function setTyping(on) {
+  $("#sub").textContent = on ? "печатает…" : "бот";
+  $("#sub").classList.toggle("typing", on);
+  const old = chatEl().querySelector(".dots"); if (old) old.remove();
+  if (on) { const d = h("div", "dots"); d.append(h("i"), h("i"), h("i")); chatEl().appendChild(d); scrollDown(); }
+}
+/* spec: {screen, ctx, lines, group, buttons:[{key,text}], accent} */
+function render(spec) {
+  dayChip();
+  st.clock = new Date(+st.clock + 60000);
+  const m = h("div", "msg"); m.dataset.screen = spec.screen;
+  if (spec.group) m.dataset.group = spec.group;
+  const b = h("div", "bubble");
+  b.appendChild(h("div", "ctx", spec.ctx));
+  const body = h("div", "body");
+  spec.lines.forEach(l => body.appendChild(h("div", l.h ? "h" : "", l.t)));
+  b.appendChild(body);
+  b.appendChild(h("span", "tag", spec.screen));
+  b.appendChild(h("span", "time", hhmm(st.clock)));
+  m.appendChild(b);
+  if (spec.buttons && spec.buttons.length) {
+    const kb = h("div", "kb");
+    spec.buttons.forEach(btn => {
+      const e = h("button", "ib" + (spec.accent === btn.key ? " accent" : ""), btn.text);
+      e.type = "button"; e.dataset.key = btn.key;
+      e.addEventListener("click", () => onPress(spec.group, btn.key, e));
+      kb.appendChild(e);
+    });
+    m.appendChild(kb);
+  }
+  chatEl().appendChild(m); scrollDown();
+  st.visited.add(spec.screen.replace(/[абвг]$/, "")); drawMap();
+  return m;
+}
+async function say(spec) {
+  const ep = st.epoch;
+  setTyping(true);
+  await sleep(opt().slow ? 2200 : 650);
+  if (ep !== st.epoch) return null;
+  setTyping(false);
+  if (opt().slow) st.checks.loading = true;
+  return render(spec);
+}
+function toast(text) {
+  const t = $("#toast"); t.textContent = text; t.classList.add("on");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), 2200);
+}
+
+/* ---------- сценарий (userflow ДЗ4, экраны ДЗ5) ---------- */
+function newGroup(type, kase) { const id = "g" + (++st.gid); st.groups[id] = {type, answered: false, closed: false, kase}; return id; }
+async function sendNotification(vkey) {
+  const ep = st.epoch;
+  if (vkey === "s") {                                          // Э9: сбой данных
+    await say({screen: "Э9", ctx: "Системное сообщение", lines: [
+      {t: "Данные по Ozon не обновляются с 10:20."}, {t: "Уведомления о снижении цен пока не отправляются."}]});
+    if (ep !== st.epoch) return;
+    st.checks.error = true; st.kase = null; refresh(); return;
+  }
+  const v = VARIANTS[vkey], p = product(v);
+  const k = {state: "awaiting", p, group: null, reminded: false, orig: p.was};
+  const g = newGroup("notif", k); k.group = g; st.kase = k;
+  const m = await say({screen: v.id, ctx: ctxOf(p, "решение по цене"), lines: notifLines(p, "Конкурент снизил цену"),
+                       group: g, buttons: BUTTONS, accent: accentFor(p, false)});
+  if (m && truncated(p)) st.checks.overflow = true;
+  refresh();
+}
+async function onPress(gid, key, el) {
+  if (st.busy) return;
+  const g = st.groups[gid];
+  if (g.closed) return;
+  if (g.answered) { toast("Решение уже записано. Ответить повторно нельзя."); st.checks.error = true; refresh(); return; }
+  const k = g.kase, ep = st.epoch;
+  g.answered = true; st.busy = true;
+  lockGroup(gid, el);
+  el.classList.add("spin");
+  await sleep(opt().slow ? 3000 : 450);
+  if (ep !== st.epoch) return;
+  el.classList.remove("spin"); el.classList.add("chosen");
+  let m = null;
+  const p = k.p;
+  if (g.type === "notif") {
+    if (key === "change") {
+      const g2 = newGroup("confirm", k); k.state = "awaitingDone"; k.group = g2; refresh();
+      m = await say({screen: "Э2", ctx: ctxOf(p, "цена в кабинете"), lines: [
+        {t: "Измените цену в кабинете WB/Ozon,"}, {t: "затем вернитесь сюда и нажмите «Готово»."}],
+        group: g2, buttons: [{key: "done", text: "Готово, поменял(а)"}], accent: "done"});
+    } else if (key === "keep") {
+      k.state = "closed";
+      m = await say({screen: "Э4", ctx: ctxOf(p, "решение записано"), lines: [
+        {t: "Записал: не меняем."}, {t: "Новое уведомление придёт, если конкурент снова изменит цену."}]});
+    } else {
+      k.state = "waiting3";
+      m = await say({screen: "Э5", ctx: ctxOf(p, "напоминание"), lines: [
+        {t: "Напомню через 3 дня."}, {t: "Проверю цену конкурента заново."}]});
+    }
+  } else if (g.type === "confirm") {
+    k.state = "closed";
+    m = await say({screen: "Э3", ctx: ctxOf(p, "решение записано"), lines: [
+      {t: "Записал: изменили цену."}, {t: "Новое уведомление придёт, если конкурент снова изменит цену."}]});
+    if (m) st.checks.happy = true;
+  }
+  if (ep === st.epoch) { st.busy = false; refresh(); }
+}
+/* после ответа остальные кнопки того же уведомления затемняются (один ответ на уведомление) */
+function lockGroup(gid, pressed) {
+  document.querySelectorAll(".msg").forEach(m => {
+    if (m.dataset.group !== gid) return;
+    m.querySelectorAll(".ib").forEach(b => { if (b !== pressed) b.classList.add("dim"); });
+  });
+}
+function closeGroup(gid) {
+  st.groups[gid].closed = true;
+  document.querySelectorAll(".msg").forEach(m => {
+    if (m.dataset.group !== gid) return;
+    m.querySelectorAll(".ib").forEach(b => { b.disabled = true; b.classList.add("dim"); });
+  });
+}
+
+/* ---------- время ---------- */
+function advance(ms) { st.clock = new Date(+st.clock + ms); }
+async function timeNo24() {
+  const k = st.kase; if (!k || k.state !== "awaiting" || st.busy) return;
+  const ep = st.epoch; st.busy = true; advance(24 * 3600e3); refresh();
+  if (!k.reminded) {
+    k.reminded = true;
+    await say({screen: "Э8", ctx: ctxOf(k.p, "нет ответа"), lines: [
+      {t: "Вы не ответили на уведомление о снижении цены. Что делаем?"}],
+      group: k.group, buttons: BUTTONS, accent: null});
+  } else {
+    closeGroup(k.group); k.state = "closed";
+    await say({screen: "Э10", ctx: ctxOf(k.p, "закрыто"), lines: [{t: "Решение не получено. Закрыто без решения."}]});
+  }
+  if (ep === st.epoch) { st.busy = false; refresh(); }
+}
+async function time3(stillLow) {
+  const k = st.kase; if (!k || k.state !== "waiting3" || st.busy) return;
+  const ep = st.epoch; st.busy = true; advance(3 * 24 * 3600e3); refresh();
+  if (stillLow) {
+    const p = Object.assign({}, k.p, {was: k.p.now, now: k.p.now - 100});
+    const g = newGroup("notif", k);
+    k.state = "awaiting"; k.group = g; k.reminded = false; k.p = p;
+    const m = await say({screen: "Э6", ctx: ctxOf(p, "решение по цене"), lines: notifLines(p, "Цена конкурента всё ещё снижена"),
+      group: g, buttons: BUTTONS, accent: accentFor(p, true)});
+    if (m && truncated(p)) st.checks.overflow = true;
+  } else {
+    k.state = "closed";
+    await say({screen: "Э7", ctx: ctxOf(k.p, "решение закрыто"), lines: [{t: `Цена вернулась до ${rub(k.orig)}, действий не нужно.`}]});
+  }
+  if (ep === st.epoch) { st.busy = false; refresh(); }
+}
+
+/* ---------- сброс и «данных нет» ---------- */
+function reset() {
+  st.epoch++; st.busy = false; st.kase = null; st.groups = {}; st.lastDay = null;
+  st.clock = new Date(2026, 11, 15, 12, 41);
+  chatEl().textContent = ""; setTyping(false); chatEl().querySelectorAll(".dots").forEach(x => x.remove());
+  refresh();
+}
+function showEmpty() {
+  reset(); st.checks.empty = true;
+  addNote("Пояснение прототипа: данных нет",
+    "У конкурента нет цены или карточка недоступна, снижение не найдено. По ТЗ (раздел 4) уведомление не отправляется, в чате ничего не появляется.");
+  refresh();
+}
+
+/* ---------- панель ---------- */
+const CHECKS = [
+  ["happy",    "Успешный конец (happy path)", "Э1 → Э2 → Э3"],
+  ["loading",  "Загрузка (loading)",          "бот печатает, кнопка с индикатором"],
+  ["empty",    "Данных нет (empty)",          "уведомление не отправляется"],
+  ["error",    "Ошибка (error)",              "сбой данных Э9 или повторное нажатие"],
+  ["overflow", "Переполнение (overflow)",     "длинные названия обрезаются «…»"],
+];
+const SHOW = {
+  happy:    () => { reset(); sendNotification("v"); },
+  loading:  () => { $("#optSlow").checked = true; reset(); sendNotification("v"); },
+  empty:    () => showEmpty(),
+  error:    () => { reset(); sendNotification("s"); },
+  overflow: () => { $("#optLong").checked = true; reset(); sendNotification("v"); },
+};
+function drawChecks() {
+  const box = $("#checks"); box.textContent = "";
+  CHECKS.forEach(([key, name, hint]) => {
+    const r = h("div", "row" + (st.checks[key] ? " done" : ""));
+    r.appendChild(h("span", "mark", "✓"));
+    const t = h("div", "t", name); t.appendChild(h("small", null, hint)); r.appendChild(t);
+    const b = h("button", "btn", "Показать"); b.type = "button"; b.addEventListener("click", SHOW[key]);
+    r.appendChild(b); box.appendChild(r);
+  });
+}
+const SCREENS = ["Э1", "Э2", "Э3", "Э4", "Э5", "Э6", "Э7", "Э8", "Э9", "Э10"];
+function drawMap() {
+  const m = $("#map"); m.textContent = "";
+  SCREENS.forEach(s => m.appendChild(h("span", st.visited.has(s) ? "v" : "", s)));
+}
+function refresh() {
+  drawChecks(); drawMap();
+  const k = st.kase, s = k ? k.state : null;
+  $("#t24").disabled = !(s === "awaiting") || st.busy;
+  $("#t3a").disabled = !(s === "waiting3") || st.busy;
+  $("#t3b").disabled = !(s === "waiting3") || st.busy;
+  const msg = {awaiting: "Уведомление без ответа: доступно «+24 ч».", awaitingDone: "Ждём «Готово, поменял(а)». Бот сам по времени не пишет.",
+               waiting3: "Ждём 3 дня: доступны оба варианта «+3 дня».", closed: "Сценарий завершён. Пришлите новое уведомление.", null: "Уведомления нет. Пришлите его выше."};
+  $("#avail").textContent = msg[s] + "  Время в чате: " + dayName(st.clock) + ", " + hhmm(st.clock) + ".";
+}
+
+/* ---------- подключение ---------- */
+$("#send").addEventListener("click", () => { if (!st.busy) sendNotification($("#variant").value); });
+$("#t24").addEventListener("click", timeNo24);
+$("#t3a").addEventListener("click", () => time3(true));
+$("#t3b").addEventListener("click", () => time3(false));
+$("#reset").addEventListener("click", () => { reset(); sendNotification("v"); });
+$("#optLabels").addEventListener("change", e => chatEl().classList.toggle("nolabels", !e.target.checked));
+function togglePanel(force) {
+  const p = $("#panel"), narrow = matchMedia("(max-width:820px)").matches;
+  const open = force != null ? force : (narrow ? !p.classList.contains("open") : p.classList.contains("closed"));
+  if (narrow) p.classList.toggle("open", open); else p.classList.toggle("closed", !open);
+  $("#gear").setAttribute("aria-expanded", String(open));
+}
+$("#gear").addEventListener("click", () => togglePanel());
+$("#close").addEventListener("click", () => togglePanel(false));
+document.addEventListener("keydown", e => {
+  if ((e.key === "d" || e.key === "D" || e.key === "в" || e.key === "В") && !/^(SELECT|INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) togglePanel();
+});
+if (matchMedia("(max-width:820px)").matches) { $("#gear").setAttribute("aria-expanded", "false"); }
+refresh();
+sendNotification("v");
+</script>
+</body>
+</html>
